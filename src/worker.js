@@ -39,6 +39,23 @@ const CORS = {
   'Access-Control-Allow-Headers': '*',
 };
 
+const SECURITY_HEADERS = {
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'DENY',
+  'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
+  'Content-Security-Policy':
+    "default-src 'none'; " +
+    "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; " +
+    "connect-src https://*.google-analytics.com https://*.analytics.google.com; " +
+    "img-src 'self' data: https://*.google-analytics.com; " +
+    "style-src 'unsafe-inline'; " +
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+};
+
+const VARY_ACCEPT = { Vary: 'Accept, User-Agent' };
+
 const CACHE_5M = { 'Cache-Control': 'public, max-age=300' };
 const CACHE_1H = { 'Cache-Control': 'public, max-age=3600' };
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -205,7 +222,7 @@ function wantsHtml(request) {
 function respond(body, status, contentType, extra = {}) {
   return new Response(body, {
     status,
-    headers: { 'Content-Type': contentType, ...CORS, ...extra },
+    headers: { 'Content-Type': contentType, ...CORS, ...SECURITY_HEADERS, ...extra },
   });
 }
 
@@ -220,20 +237,26 @@ const h = (body, status = 200, extra = {}) =>
 
 export default {
   async fetch(request, env) {
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS });
-    }
-
     const ip = request.headers.get('cf-connecting-ip') ?? '0.0.0.0';
     if (env.RATE_LIMITER) {
       const { success } = await env.RATE_LIMITER.limit({ key: ip });
       if (!success) {
-        return j({ error: 'rate limit exceeded' }, 429, { 'Retry-After': '60' });
+        return j({ error: 'rate limit exceeded' }, 429, {
+          'Retry-After': '60',
+          ...NO_STORE,
+        });
       }
     }
 
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: { ...CORS, ...SECURITY_HEADERS },
+      });
+    }
+
     if (request.method !== 'GET') {
-      return j({ error: 'method not allowed' }, 405);
+      return j({ error: 'method not allowed' }, 405, NO_STORE);
     }
 
     const { pathname } = new URL(request.url);
@@ -242,8 +265,8 @@ export default {
     switch (path) {
       case '/':
         return wantsHtml(request)
-          ? h(HOME_HTML, 200, CACHE_5M)
-          : t(CANONICAL + '\n', 200, CACHE_5M);
+          ? h(HOME_HTML, 200, { ...CACHE_5M, ...VARY_ACCEPT })
+          : t(CANONICAL + '\n', 200, { ...CACHE_5M, ...VARY_ACCEPT });
 
       case '/all':
         return j(SHRUGGIES, 200, CACHE_5M);
@@ -262,7 +285,7 @@ export default {
         return h(DOCS_HTML, 200, CACHE_1H);
 
       default:
-        return j({ error: 'not found' }, 404);
+        return j({ error: 'not found' }, 404, NO_STORE);
     }
   },
 };
