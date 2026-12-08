@@ -182,6 +182,10 @@ const DOCS_HTML = `<!doctype html>
   <pre>curl https://shruggie.wtf/all</pre>
   <pre>curl https://shruggie.wtf/random</pre>
   <pre>curl https://shruggie.wtf/health</pre>
+  <pre>curl -L shruggie.wtf</pre>
+  <pre>curl --trace - --trace-time -L shruggie.wtf</pre>
+  <pre>curl -s -L shruggie.wtf/all | jq .</pre>
+  <pre>curl -s -i -o /dev/null -w '%{json}\n' -L shruggie.wtf</pre>
 
   <h2>Notes</h2>
   <ul>
