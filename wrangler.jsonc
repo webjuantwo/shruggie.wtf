@@ -1,6 +1,7 @@
 {
   "name": "shruggie-wtf",
   "main": "src/worker.js",
+  "workers_dev": false,
   "compatibility_date": "2026-05-15",
 
   "observability": {
